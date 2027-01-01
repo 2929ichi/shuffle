@@ -544,12 +544,12 @@
     const savedName = localStorage.getItem("shuffle_name");
     if (savedName) playerNameInput.value = savedName;
 
-    signInAnonymously(auth).catch((err) => {
+    //signInAnonymously(auth).catch((err) => {
       console.error(err);
       lobbyStatus.textContent = "認証に失敗しました。通信環境を確認してください。";
     });
 
-    onAuthStateChanged(auth, (user) => {
+    //onAuthStateChanged(auth, (user) => {
       currentUser = user;
     });
 
@@ -610,6 +610,7 @@
         lobbyStatus.textContent = "名前を入力してください。";
         return;
       }
+      currentUser = { uid: "guest_" + Math.random().toString(36).slice(2, 8) };
       if (!currentUser) {
         lobbyStatus.textContent = "接続準備中です。もう一度押してください。";
         return;
