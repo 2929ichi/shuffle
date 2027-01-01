@@ -610,10 +610,7 @@
         lobbyStatus.textContent = "名前を入力してください。";
         return;
       }
-      if (!currentUser) {
-        lobbyStatus.textContent = "接続準備中です。もう一度押してください。";
-        return;
-      }
+      
 
       lobbyStatus.textContent = "";
       createRoomBtn.disabled = true;
@@ -654,10 +651,7 @@
         lobbyStatus.textContent = "6桁のルームコードを入力してください。";
         return;
       }
-      if (!currentUser) {
-        lobbyStatus.textContent = "接続準備中です。もう一度押してください。";
-        return;
-      }
+      
 
       lobbyStatus.textContent = "";
       joinRoomBtn.disabled = true;
