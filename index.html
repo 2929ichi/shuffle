@@ -547,6 +547,7 @@
     signInAnonymously(auth).catch((err) => {
       console.error(err);
       lobbyStatus.textContent = "認証エラー: " + (err?.code || err?.message || err);
+      });
     onAuthStateChanged(auth, (user) => {
       currentUser = user;
     });
