@@ -282,3 +282,525 @@
       position: fixed;
       inset: 0;
       background: rgba(58, 54, 50, 0.35);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      z-index: 100;
+    }
+
+    .modal-content {
+      background: var(--card);
+      border-radius: 20px;
+      padding: 24px 20px;
+      width: 100%;
+      max-width: 360px;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.12);
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+    }
+
+    .modal-content h2 {
+      margin: 0;
+      font-size: 18px;
+      text-align: center;
+      letter-spacing: 0.06em;
+    }
+
+    .setting-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 8px 0;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .setting-row:last-of-type {
+      border-bottom: none;
+    }
+
+    .switch {
+      position: relative;
+      display: inline-block;
+      width: 48px;
+      height: 28px;
+    }
+
+    .switch input {
+      opacity: 0;
+      width: 0;
+      height: 0;
+    }
+
+    .slider {
+      position: absolute;
+      cursor: pointer;
+      inset: 0;
+      background-color: #d7d0c7;
+      transition: 0.25s;
+      border-radius: 28px;
+    }
+
+    .slider:before {
+      position: absolute;
+      content: "";
+      height: 22px;
+      width: 22px;
+      left: 3px;
+      bottom: 3px;
+      background-color: white;
+      transition: 0.25s;
+      border-radius: 50%;
+    }
+
+    input:checked + .slider {
+      background-color: var(--text);
+    }
+
+    input:checked + .slider:before {
+      transform: translateX(20px);
+    }
+
+    .leave-btn {
+      background: transparent;
+      color: var(--sub);
+      border: 1px solid var(--border);
+      font-size: 13px;
+      padding: 12px;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>SHUFFLE.</h1>
+      <p class="tagline">Let’s shuffle.</p>
+      <p class="desc">みんなで遊ぶ、カードゲームの相棒。</p>
+      <button class="settings-btn" id="openSettingsBtn" aria-label="設定">⚙️</button>
+    </header>
+
+    <main id="lobbyView" class="card">
+      <div>
+        <label for="playerNameInput">あなたの名前</label>
+        <input type="text" id="playerNameInput" placeholder="例：ゆうか" maxlength="12" />
+      </div>
+
+      <button class="btn-primary" id="createRoomBtn">ルームをつくる</button>
+
+      <div class="divider">または</div>
+
+      <div>
+        <label for="roomCodeInput">ルームコード</label>
+        <input type="text" id="roomCodeInput" placeholder="6桁のコードを入力" maxlength="6" style="text-transform: uppercase;" />
+      </div>
+
+      <button class="btn-secondary" id="joinRoomBtn">ルームに参加する</button>
+
+      <div class="status-msg" id="lobbyStatus"></div>
+    </main>
+
+    <main id="roomView" class="card hidden">
+      <div class="room-header">
+        <div class="room-code-box">
+          <span class="room-code-label">ROOM CODE</span>
+          <span class="room-code-value" id="displayRoomCode">------</span>
+        </div>
+        <button class="copy-btn" id="copyCodeBtn">コピー</button>
+      </div>
+
+      <div class="roulette-display" id="rouletteDisplay">
+        <div class="result-icon" id="resultIcon">✦</div>
+        <div class="result-text" id="resultText">READY</div>
+        <div class="result-meta" id="resultMeta">下のボタンでルーレットを回そう</div>
+      </div>
+
+      <button class="btn-accent" id="spinBtn">ルーレットを回す</button>
+
+      <div>
+        <p class="members-title">参加者（<span id="memberCount">0</span>人）</p>
+        <div class="members-list" id="membersList"></div>
+      </div>
+
+      <div class="status-msg" id="roomStatus"></div>
+      <button class="leave-btn" id="leaveRoomBtn">ルームから退出する</button>
+    </main>
+  </div>
+
+  <div class="modal-backdrop hidden" id="settingsModal">
+    <div class="modal-content">
+      <h2>設定</h2>
+      <div class="setting-row">
+        <span>通知音</span>
+        <label class="switch">
+          <input type="checkbox" id="soundToggle" checked />
+          <span class="slider"></span>
+        </label>
+      </div>
+      <div class="setting-row">
+        <span>バイブレーション（振動）</span>
+        <label class="switch">
+          <input type="checkbox" id="vibrateToggle" checked />
+          <span class="slider"></span>
+        </label>
+      </div>
+      <p style="font-size: 11px; color: var(--sub); margin: 0; line-height: 1.5;">
+        ※iPhoneのSafariなど一部の環境では、バイブレーションや自動再生音が動作しない場合があります。
+      </p>
+      <button class="btn-primary" id="closeSettingsBtn">閉じる</button>
+    </div>
+  </div>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+    import { getAuth, signInAnonymously, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+    import {
+      getDatabase,
+      ref,
+      set,
+      get,
+      update,
+      remove,
+      onValue,
+      off,
+      onDisconnect,
+      serverTimestamp
+    } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyCW1zADSJxsAxsjBhFkyUILOe5LnXCURys",
+      authDomain: "shuffle-f6bcf.firebaseapp.com",
+      databaseURL: "https://shuffle-f6bcf-default-rtdb.asia-southeast1.firebasedatabase.app",
+      projectId: "shuffle-f6bcf",
+      storageBucket: "shuffle-f6bcf.firebasestorage.app",
+      messagingSenderId: "640156231377",
+      appId: "1:640156231377:web:b3db31217c0f4deb0207f0",
+      measurementId: "G-82QQE9RBXE"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const auth = getAuth(app);
+    const db = getDatabase(app);
+
+    const ROULETTE_OPTIONS = [
+      { label: "左に1つ", icon: "⬅️" },
+      { label: "左に2つ", icon: "⬅️" },
+      { label: "左に3つ", icon: "⬅️" },
+      { label: "右に1つ", icon: "➡️" },
+      { label: "右に2つ", icon: "➡️" },
+      { label: "右に3つ", icon: "➡️" },
+      { label: "何も変化しない", icon: "💀" }
+    ];
+
+    const lobbyView = document.getElementById("lobbyView");
+    const roomView = document.getElementById("roomView");
+    const playerNameInput = document.getElementById("playerNameInput");
+    const roomCodeInput = document.getElementById("roomCodeInput");
+    const createRoomBtn = document.getElementById("createRoomBtn");
+    const joinRoomBtn = document.getElementById("joinRoomBtn");
+    const lobbyStatus = document.getElementById("lobbyStatus");
+
+    const displayRoomCode = document.getElementById("displayRoomCode");
+    const copyCodeBtn = document.getElementById("copyCodeBtn");
+    const rouletteDisplay = document.getElementById("rouletteDisplay");
+    const resultIcon = document.getElementById("resultIcon");
+    const resultText = document.getElementById("resultText");
+    const resultMeta = document.getElementById("resultMeta");
+    const spinBtn = document.getElementById("spinBtn");
+    const memberCount = document.getElementById("memberCount");
+    const membersList = document.getElementById("membersList");
+    const roomStatus = document.getElementById("roomStatus");
+    const leaveRoomBtn = document.getElementById("leaveRoomBtn");
+
+    const openSettingsBtn = document.getElementById("openSettingsBtn");
+    const closeSettingsBtn = document.getElementById("closeSettingsBtn");
+    const settingsModal = document.getElementById("settingsModal");
+    const soundToggle = document.getElementById("soundToggle");
+    const vibrateToggle = document.getElementById("vibrateToggle");
+
+    let currentUser = null;
+    let currentRoomCode = null;
+    let lastSpinId = null;
+    let roomListeners = [];
+
+    const savedSound = localStorage.getItem("shuffle_sound");
+    const savedVibrate = localStorage.getItem("shuffle_vibrate");
+    soundToggle.checked = savedSound !== "false";
+    vibrateToggle.checked = savedVibrate !== "false";
+
+    soundToggle.addEventListener("change", () => {
+      localStorage.setItem("shuffle_sound", soundToggle.checked);
+    });
+    vibrateToggle.addEventListener("change", () => {
+      localStorage.setItem("shuffle_vibrate", vibrateToggle.checked);
+    });
+
+    openSettingsBtn.addEventListener("click", () => settingsModal.classList.remove("hidden"));
+    closeSettingsBtn.addEventListener("click", () => settingsModal.classList.add("hidden"));
+    settingsModal.addEventListener("click", (e) => {
+      if (e.target === settingsModal) settingsModal.classList.add("hidden");
+    });
+
+    const savedName = localStorage.getItem("shuffle_name");
+    if (savedName) playerNameInput.value = savedName;
+
+    signInAnonymously(auth).catch((err) => {
+      console.error(err);
+      lobbyStatus.textContent = "認証に失敗しました。通信環境を確認してください。";
+    });
+
+    onAuthStateChanged(auth, (user) => {
+      currentUser = user;
+    });
+
+    let audioCtx = null;
+    function unlockAudio() {
+      try {
+        if (!audioCtx) {
+          const AudioContext = window.AudioContext || window.webkitAudioContext;
+          if (AudioContext) audioCtx = new AudioContext();
+        }
+        if (audioCtx && audioCtx.state === "suspended") {
+          audioCtx.resume();
+        }
+      } catch (_) {}
+    }
+
+    function playNotificationSound() {
+      if (!soundToggle.checked) return;
+      try {
+        unlockAudio();
+        if (!audioCtx) return;
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = "sine";
+        osc.frequency.setValueAtTime(660, audioCtx.currentTime);
+        osc.frequency.exponentialRampToValueAtTime(880, audioCtx.currentTime + 0.08);
+        gain.gain.setValueAtTime(0.15, audioCtx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.25);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start();
+        osc.stop(audioCtx.currentTime + 0.26);
+      } catch (_) {}
+    }
+
+    function triggerVibration() {
+      if (!vibrateToggle.checked) return;
+      if (navigator.vibrate) {
+        try {
+          navigator.vibrate([80, 40, 80]);
+        } catch (_) {}
+      }
+    }
+
+    function generateRoomCode() {
+      const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+      let code = "";
+      for (let i = 0; i < 6; i++) {
+        code += chars.charAt(Math.floor(Math.random() * chars.length));
+      }
+      return code;
+    }
+
+    createRoomBtn.addEventListener("click", async () => {
+      unlockAudio();
+      const name = playerNameInput.value.trim();
+      if (!name) {
+        lobbyStatus.textContent = "名前を入力してください。";
+        return;
+      }
+      if (!currentUser) {
+        lobbyStatus.textContent = "接続準備中です。もう一度押してください。";
+        return;
+      }
+
+      lobbyStatus.textContent = "";
+      createRoomBtn.disabled = true;
+      localStorage.setItem("shuffle_name", name);
+
+      try {
+        const code = generateRoomCode();
+        const roomRef = ref(db, `rooms/${code}`);
+        await set(roomRef, {
+          createdAt: serverTimestamp(),
+          hostUid: currentUser.uid,
+          members: {
+            [currentUser.uid]: {
+              name: name,
+              joinedAt: serverTimestamp()
+            }
+          }
+        });
+        enterRoom(code, name);
+      } catch (err) {
+        console.error(err);
+        lobbyStatus.textContent = "ルームの作成に失敗しました（データベースルールを確認してください）。";
+      } finally {
+        createRoomBtn.disabled = false;
+      }
+    });
+
+    joinRoomBtn.addEventListener("click", async () => {
+      unlockAudio();
+      const name = playerNameInput.value.trim();
+      const code = roomCodeInput.value.trim().toUpperCase();
+
+      if (!name) {
+        lobbyStatus.textContent = "名前を入力してください。";
+        return;
+      }
+      if (code.length !== 6) {
+        lobbyStatus.textContent = "6桁のルームコードを入力してください。";
+        return;
+      }
+      if (!currentUser) {
+        lobbyStatus.textContent = "接続準備中です。もう一度押してください。";
+        return;
+      }
+
+      lobbyStatus.textContent = "";
+      joinRoomBtn.disabled = true;
+      localStorage.setItem("shuffle_name", name);
+
+      try {
+        const roomRef = ref(db, `rooms/${code}`);
+        const snapshot = await get(roomRef);
+        if (!snapshot.exists()) {
+          lobbyStatus.textContent = "ルームが見つかりませんでした。コードを確認してください。";
+          joinRoomBtn.disabled = false;
+          return;
+        }
+
+        const memberRef = ref(db, `rooms/${code}/members/${currentUser.uid}`);
+        await set(memberRef, {
+          name: name,
+          joinedAt: serverTimestamp()
+        });
+        enterRoom(code, name);
+      } catch (err) {
+        console.error(err);
+        lobbyStatus.textContent = "参加に失敗しました。";
+      } finally {
+        joinRoomBtn.disabled = false;
+      }
+    });
+
+    function enterRoom(code, myName) {
+      currentRoomCode = code;
+      lastSpinId = null;
+      displayRoomCode.textContent = code;
+      lobbyView.classList.add("hidden");
+      roomView.classList.remove("hidden");
+      roomStatus.textContent = "";
+
+      const myMemberRef = ref(db, `rooms/${code}/members/${currentUser.uid}`);
+      onDisconnect(myMemberRef).remove();
+
+      const membersRef = ref(db, `rooms/${code}/members`);
+      onValue(membersRef, (snapshot) => {
+        const data = snapshot.val() || {};
+        const list = Object.values(data);
+        memberCount.textContent = list.length;
+        membersList.innerHTML = "";
+        list.forEach((m) => {
+          const chip = document.createElement("span");
+          chip.className = "member-chip";
+          chip.textContent = m.name;
+          membersList.appendChild(chip);
+        });
+      });
+      roomListeners.push(membersRef);
+
+      const resultRef = ref(db, `rooms/${code}/lastResult`);
+      onValue(resultRef, (snapshot) => {
+        const data = snapshot.val();
+        if (!data) {
+          resultIcon.textContent = "✦";
+          resultText.textContent = "READY";
+          resultMeta.textContent = "下のボタンでルーレットを回そう";
+          return;
+        }
+
+        const isNewSpin = lastSpinId !== null && lastSpinId !== data.spinId;
+        lastSpinId = data.spinId;
+
+        if (isNewSpin) {
+          rouletteDisplay.classList.add("spinning");
+          playNotificationSound();
+          triggerVibration();
+          setTimeout(() => {
+            resultIcon.textContent = data.icon;
+            resultText.textContent = data.label;
+            resultMeta.textContent = `${data.by} さんが回しました`;
+            rouletteDisplay.classList.remove("spinning");
+          }, 220);
+        } else {
+          resultIcon.textContent = data.icon;
+          resultText.textContent = data.label;
+          resultMeta.textContent = `${data.by} さんが回しました`;
+        }
+      });
+      roomListeners.push(resultRef);
+    }
+
+    spinBtn.addEventListener("click", async () => {
+      unlockAudio();
+      if (!currentRoomCode || !currentUser) return;
+
+      spinBtn.disabled = true;
+      roomStatus.textContent = "";
+
+      const picked = ROULETTE_OPTIONS[Math.floor(Math.random() * ROULETTE_OPTIONS.length)];
+      const myName = playerNameInput.value.trim() || "プレイヤー";
+      const spinId = `${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+
+      try {
+        await update(ref(db, `rooms/${currentRoomCode}`), {
+          lastResult: {
+            spinId: spinId,
+            label: picked.label,
+            icon: picked.icon,
+            by: myName,
+            at: serverTimestamp()
+          }
+        });
+      } catch (err) {
+        console.error(err);
+        roomStatus.textContent = "結果の送信に失敗しました。";
+      } finally {
+        setTimeout(() => {
+          spinBtn.disabled = false;
+        }, 600);
+      }
+    });
+
+    copyCodeBtn.addEventListener("click", async () => {
+      if (!currentRoomCode) return;
+      try {
+        await navigator.clipboard.writeText(currentRoomCode);
+        copyCodeBtn.textContent = "コピー済み";
+        setTimeout(() => (copyCodeBtn.textContent = "コピー"), 1500);
+      } catch (_) {
+        roomStatus.textContent = `コード：${currentRoomCode}`;
+      }
+    });
+
+    leaveRoomBtn.addEventListener("click", async () => {
+      if (currentRoomCode && currentUser) {
+        try {
+          const myMemberRef = ref(db, `rooms/${currentRoomCode}/members/${currentUser.uid}`);
+          await remove(myMemberRef);
+        } catch (_) {}
+      }
+      roomListeners.forEach((r) => off(r));
+      roomListeners = [];
+      currentRoomCode = null;
+      lastSpinId = null;
+
+      roomView.classList.add("hidden");
+      lobbyView.classList.remove("hidden");
+    });
+  </script>
+</body>
+</html>
