@@ -674,7 +674,7 @@
         enterRoom(code, name);
       } catch (err) {
         console.error(err);
-        lobbyStatus.textContent = "参加に失敗しました。";
+        lobbyStatus.textContent = "エラー: " + (err?.code || err?.message || err);
       } finally {
         joinRoomBtn.disabled = false;
       }
