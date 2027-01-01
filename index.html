@@ -553,17 +553,23 @@
     });
 
     let audioCtx = null;
-    function unlockAudio() {
-      try {
-        if (!audioCtx) {
-          const AudioContext = window.AudioContext || window.webkitAudioContext;
-          if (AudioContext) audioCtx = new AudioContext();
-        }
-        if (audioCtx && audioCtx.state === "suspended") {
-          audioCtx.resume();
-        }
-      } catch (_) {}
+function unlockAudio() {
+  try {
+    if (!audioCtx) {
+      const AudioContext = window.AudioContext || window.webkitAudioContext;
+      if (AudioContext) audioCtx = new AudioContext();
     }
+    if (!audioCtx) return;
+    if (audioCtx.state === "suspended") {
+      audioCtx.resume();
+    }
+    const buf = audioCtx.createBuffer(1, 1, 22050);
+    const src = audioCtx.createBufferSource();
+    src.buffer = buf;
+    src.connect(audioCtx.destination);
+    src.start(0);
+  } catch (_) {}
+}
 
     function playNotificationSound() {
       if (!soundToggle.checked) return;
@@ -725,13 +731,13 @@
           setTimeout(() => {
             resultIcon.textContent = data.icon;
             resultText.textContent = data.label;
-            resultMeta.textContent = `${data.by} さんが回しました`;
+            resultMeta.textContent = "";
             rouletteDisplay.classList.remove("spinning");
           }, 220);
         } else {
           resultIcon.textContent = data.icon;
           resultText.textContent = data.label;
-          resultMeta.textContent = `${data.by} さんが回しました`;
+          resultMeta.textContent = "";
         }
       });
       roomListeners.push(resultRef);
